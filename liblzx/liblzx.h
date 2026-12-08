@@ -35,7 +35,7 @@ typedef void *(*liblzx_alloc_func_t)(void *opaque, size_t size);
 typedef void (*liblzx_free_func_t)(void *opaque, void *ptr);
 
 enum liblzx_variant {
-        /* LZX variant used by CAB files and LZX DELTA */
+        /* LZX variant used by CAB files */
         LIBLZX_VARIANT_CAB_DELTA,
 
         /* LZX variant used by WIM */
@@ -47,7 +47,7 @@ typedef enum liblzx_variant liblzx_variant_t;
 enum liblzx_constant {
         LIBLZX_CONST_DEFAULT_CHUNK_SIZE = 32768,
         LIBLZX_CONST_DEFAULT_E8_FILE_SIZE = 12 * 1024 * 1024,
-        LIBLZX_CONST_MAX_WINDOW_SIZE = 64 * 1024 * 1024,
+        LIBLZX_CONST_MAX_WINDOW_SIZE = 2 * 1024 * 1024,
 };
 
 struct liblzx_output_chunk {
@@ -59,11 +59,7 @@ struct liblzx_compress_properties {
         /* LZX variant to use */
         liblzx_variant_t lzx_variant;
 
-        /* Source file size for LZX DELTA.  Ignored for WIM.
-         * When using this, use liblzx_compress_add_input to add the source
-         * file's data before adding the new file's data.  For compression
-         * only, set this to 0.
-         */
+        /* Reserved for LZX DELTA.  Must be zero for CAB.  Ignored for WIM. */
         size_t delta_source_size;
 
         /* Compression window size. */
@@ -97,7 +93,7 @@ struct liblzx_compress_properties {
 extern "C" {
 #endif
 
-/* Creates a compressor object and returns a pointer to it. */
+/* Creates a compressor object, or returns NULL on failure. */
 liblzx_compressor_t *
 liblzx_compress_create(const liblzx_compress_properties_t *props);
 

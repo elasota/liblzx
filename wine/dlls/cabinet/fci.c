@@ -190,7 +190,7 @@ typedef struct FCI_Int
   cab_ULONG          pending_data_size;   /* size of data not yet assigned to a folder */
   cab_ULONG          folders_data_size;   /* total size of data contained in the current folders */
   TCOMP              compression;
-  cab_UWORD        (*compress)(struct FCI_Int *);
+  int              (*compress)(struct FCI_Int *);
   cab_UWORD        (*flush)(struct FCI_Int *);
   void             (*compress_shutdown)(struct FCI_Int *);
   struct liblzx_compressor *lzx_compressor;
@@ -331,7 +331,9 @@ static BOOL add_data_blocks( FCI_Int *fci, BOOL is_last_block, PFNFCISTATUS stat
 
     if (uncompressed_size)
     {
-        compressed_size = fci->compress( fci );
+        int result = fci->compress( fci );
+        if (result < 0) return FALSE;
+        compressed_size = result;
 
         fci->cdata_in = 0;
         fci->cDataBlocksIn++;
@@ -948,7 +950,7 @@ static BOOL add_files_to_folder( FCI_Int *fci, struct folder *folder, cab_ULONG 
     return TRUE;
 }
 
-static cab_UWORD compress_NONE( FCI_Int *fci )
+static int compress_NONE( FCI_Int *fci )
 {
     memcpy( fci->data_out, fci->data_in, fci->cdata_in );
     return fci->cdata_in;
@@ -970,7 +972,7 @@ static void zfree( void *opaque, void *ptr )
     fci->free( ptr );
 }
 
-static cab_UWORD compress_MSZIP( FCI_Int *fci )
+static int compress_MSZIP( FCI_Int *fci )
 {
     z_stream stream;
 
@@ -980,7 +982,7 @@ static cab_UWORD compress_MSZIP( FCI_Int *fci )
     if (deflateInit2( &stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY ) != Z_OK)
     {
         set_error( fci, FCIERR_ALLOC_FAIL, ERROR_NOT_ENOUGH_MEMORY );
-        return 0;
+        return -1;
     }
     stream.next_in   = fci->data_in;
     stream.avail_in  = fci->cdata_in;
@@ -1001,7 +1003,8 @@ static void shutdown_MSZIP( FCI_Int *fci )
 
 static void shutdown_LZX(FCI_Int *fci)
 {
-    liblzx_compress_destroy(fci->lzx_compressor);
+    if (fci->lzx_compressor)
+        liblzx_compress_destroy(fci->lzx_compressor);
     fci->lzx_compressor = NULL;
 }
 
@@ -1019,7 +1022,7 @@ static void compress_LZX_free_callback(void *userdata, void *ptr)
     fci->free(ptr);
 }
 
-static cab_UWORD compress_LZX(FCI_Int *fci)
+static int compress_LZX(FCI_Int *fci)
 {
     size_t in_digested = 0;
     size_t compressed_size = 0;
@@ -1051,7 +1054,7 @@ static cab_UWORD compress_LZX(FCI_Int *fci)
         if (!fci->lzx_compressor)
         {
             set_error(fci, FCIERR_ALLOC_FAIL, ERROR_OUTOFMEMORY);
-            return 0;
+            return -1;
         }
     }
 

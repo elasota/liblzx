@@ -3370,8 +3370,11 @@ lzx_reset(struct liblzx_compressor *c)
         /* Reset the E8 preprocessor offset */
         c->e8_chunk_offset = 0;
 
-        /* Reset the streaming prefix */
+        c->first_block = true;
+        c->flushing = false;
+        c->out_chunk.size = 0;
         c->in_prefix_size = 0;
+        c->in_used = 0;
 
         /* Reset the LRU queue */
         {
@@ -3399,7 +3402,8 @@ liblzx_compress_create(const struct liblzx_compress_properties *props)
 
         /* Validate the maximum buffer size and get the window order from it. */
         window_order = lzx_get_window_order(props->window_size);
-        if (window_order == 0)
+        if (window_order == 0 ||
+            (streaming && props->delta_source_size != 0))
                 return NULL;
 
         /* Allocate the compressor. */
@@ -3415,15 +3419,8 @@ liblzx_compress_create(const struct liblzx_compress_properties *props)
         c->window_order = window_order;
         c->num_main_syms = lzx_get_num_main_syms(window_order);
         c->variant = props->lzx_variant;
-        c->first_block = true;
-        c->out_chunk.data = NULL;
-        c->out_chunk.size = 0;
-        c->flushing = false;
-        c->e8_chunk_offset = 0;
         c->e8_file_size = props->e8_file_size;
         c->in_buffer_capacity = c->window_size;
-        c->in_prefix_size = 0;
-        c->in_used = 0;
         c->chunk_size = props->chunk_granularity;
 
         /* Allocate the buffer for preprocessed data if needed. */
